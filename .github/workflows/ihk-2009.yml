@@ -1,0 +1,37 @@
+name: IHK 2009 pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ihk-2009.yml', 'scripts/ihk_2009.py']
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install R2 client
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet boto3==1.40.50
+      - name: Save and verify the 2009 extract
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT_URL: ${{ vars.R2_ENDPOINT_URL }}
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: .venv/bin/python scripts/ihk_2009.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ihk-2009
+          path: ihk-2009.csv
+          if-no-files-found: error
