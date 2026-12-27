@@ -29,6 +29,8 @@ jobs:
           : "${AWS_ACCESS_KEY_ID:?Missing R2_ACCESS_KEY_ID secret}"
           : "${AWS_SECRET_ACCESS_KEY:?Missing R2_SECRET_ACCESS_KEY secret}"
           : "${R2_BUCKET_NAME:?Missing R2_BUCKET_NAME variable}"
+          # Pasting a URL from the dashboard can include a trailing line break.
+          R2_ENDPOINT_URL="$(printf '%s' "$R2_ENDPOINT_URL" | tr -d '\r\n')"
           if [[ ! "$R2_ENDPOINT_URL" =~ ^https://[a-f0-9]{32}(\.eu)?\.r2\.cloudflarestorage\.com/?$ ]]; then
             echo "::error::Check R2_ENDPOINT_URL. Use the default or EU S3 endpoint without a bucket name."
             exit 1
