@@ -37,12 +37,12 @@ The expected percentage becomes 5%.
 | Test file | Mistake it can catch |
 |---|---|
 | [Table](test_table.py) | Comparing a neighbourhood with the wrong sector or crossing a missing year |
-| [Validation](test_validation.py) | Treating a dash as zero, losing a place or silently replacing a duplicate |
+| [Validation](test_validation.py) | Counting exact copies twice or discarding a conflicting observation |
 | [Snapshots](test_snapshots.py) | Recording a new version just because the source changed the order of its rows |
 | [Storage](test_storage.py) | Overwriting an existing object or accepting a truncated download |
 | [Retrieval](test_retrieval.py) | Checking too soon, or counting a failed attempt as a successful check |
-| [Pipeline](test_pipeline.py) | Overlooking a change to an older year or promoting an incomplete table |
-| [Runner](test_runner.py) | Damaging the last usable preview when an update fails |
+| [Pipeline](test_pipeline.py) | Losing copies from a snapshot, changing removal counts on replay or promoting an incomplete table |
+| [Runner](test_runner.py) | Misreporting how many rows cleaning removed or damaging the last usable preview |
 | [Pilot comparison](test_pilot_comparison.py) | Changing even one of the 63 published 2009 totals or the archived extract checksum |
 
 [The example data](fixtures.py) is generated locally. Tests use temporary folders

@@ -105,9 +105,32 @@ class PipelineTests(unittest.TestCase):
                 self.check(self.rows, days=14)
         self.assertEqual(self.store.keys("ihk/checks/"), [first["report_key"]])
 
-    def test_duplicate_is_preserved_in_archive_but_cannot_replace_table(self):
+    def test_exact_copies_change_the_snapshot_but_leave_the_table_unchanged(self):
         first = self.check(self.rows)
-        self.rows.append(self.rows[0])
+        original = self.rows[0]
+        self.rows.extend([original.copy(), original.copy()])
+
+        second = self.check(self.rows, days=14)
+        snapshot = json.loads(self.store.read(second["snapshot_key"]))
+        saved = json.loads(self.store.read(second["report_key"]))
+
+        self.assertEqual(len(snapshot), 2666)
+        self.assertEqual(snapshot.count(original), 3)
+        self.assertEqual(second["revised_years"], ["2009"])
+        self.assertEqual(saved["counts"]["input_rows"], 2666)
+        self.assertEqual(saved["counts"]["exact_duplicates_removed"], 2)
+        self.assertEqual(saved["counts"]["cleaned_rows"], 2664)
+        self.assertEqual(saved["counts"]["output_rows"], 2268)
+        self.assertEqual(second["table_key"], first["table_key"])
+        self.assertEqual(second["warnings"], first["warnings"])
+
+        replay = recalculate(self.store, second["report_key"], code_version="test-v2")
+        self.assertEqual(replay["counts"], saved["counts"])
+        self.assertEqual(replay["table_key"], first["table_key"])
+
+    def test_conflicting_duplicate_is_archived_but_cannot_replace_table(self):
+        first = self.check(self.rows)
+        self.rows.append(dict(self.rows[0], wert="311"))
         with self.assertRaises(ValidationError):
             self.check(self.rows, days=14)
 
@@ -115,6 +138,7 @@ class PipelineTests(unittest.TestCase):
         sizes = sorted(len(json.loads(self.store.read(key))) for key in keys)
         self.assertEqual(sizes, [2664, 2665])
         self.assertEqual(self.store.keys("ihk/checks/"), [first["report_key"]])
+        self.assertEqual(self.store.keys("ihk/tables/"), [first["table_key"]])
 
     def test_recalculation_uses_existing_snapshot_without_a_new_check(self):
         first = self.check(self.rows)

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from .coverage import SECTORS, ValidationError, check_coverage
+from .snapshots import record_text
 from .source import TOTAL
 
 
@@ -76,17 +77,27 @@ def validate(records: list[dict], *, as_of: date) -> Validation:
     }
     years = {}
     observations = {}
+    first_row_numbers = {}
     for row_number, row in enumerate(records, start=1):
         year, level, place, measure, count = _read_row(row, row_number, as_of)
+        key = (year, level, place, measure)
+        if key in first_row_numbers:
+            first_number = first_row_numbers[key]
+            first_row = records[first_number - 1]
+            if record_text(first_row) != record_text(row):
+                raise ValidationError(
+                    f"Duplicate {year} {level} observation has conflicting fields "
+                    f"at rows {first_number} and {row_number}"
+                )
+            continue
+        first_row_numbers[key] = row_number
+
         if year not in years:
             years[year] = {"city": {}, "district": {}, "neighbourhood": {}}
         places = years[year][level]
         if place not in places:
             places[place] = {}
-        measures = places[place]
-        if measure in measures:
-            raise ValidationError(f"Duplicate {year} {level} measure at row {row_number}")
-        measures[measure] = count
+        places[place][measure] = count
         counts[level + "_rows"] += 1
         if count is None:
             counts["missing_values"] += 1
@@ -103,6 +114,8 @@ def validate(records: list[dict], *, as_of: date) -> Validation:
             if measure == TOTAL:
                 counts["missing_neighbourhood_totals"] += 1
 
+    counts["cleaned_rows"] = len(first_row_numbers)
+    counts["exact_duplicates_removed"] = counts["input_rows"] - counts["cleaned_rows"]
     warnings = check_coverage(years)
     if counts["missing_values"]:
         warnings.append(f"{counts['missing_values']} missing firm counts across all levels")

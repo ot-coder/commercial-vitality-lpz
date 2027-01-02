@@ -52,12 +52,22 @@ A value of `15.00` means 15%. Avoid multiplying it by 100 again in Tableau.
 | Both known, previous 1 to 19 | Current minus previous | `withheld` |
 | Both known, previous zero | Current minus previous | `undefined` |
 
+**Exact duplicates** stay in the snapshot. Cleaning keeps one copy when all
+source fields, values and types match, regardless of field order. Three identical
+rows count as two removals. Each successful run prints the counts and saves them under
+`counts` in the check or recalculation report. Compare `input_rows`,
+`exact_duplicates_removed` and `cleaned_rows` before looking at `output_rows`,
+which covers neighbourhoods only. Adding a copy changes the year's source
+checksum even when the exported table stays the same.
+
 **Warnings** preserve values. A dash, null or blank is missing. Gaps disable
 comparisons across the gap. Sums are compared only when complete. Disagreements
 between published values are reported and never reconciled automatically.
 
-**Errors** prevent a new successful check. Examples include invalid fields or
-counts, duplicate observations, incomplete geographical or sector coverage,
+**Errors** prevent a new successful check. If two rows for the same year,
+geographical level, place and measure differ in any field, validation stops
+and identifies both input rows. Other errors include invalid fields or
+counts, incomplete geographical or sector coverage,
 loss of earlier records and an unknown neighbourhood measure needing review.
 The first full retrieval must include the pilot year. Names are checked for
 consistency across years, without independent verification against a boundary list.

@@ -22,7 +22,10 @@ def main(argv=None, *, root=Path(".ihk-local")):
         return
 
     counts = report["counts"]
-    print(f"Archived {counts['input_rows']} rows. City {counts['city_rows']}, "
+    removed = counts["exact_duplicates_removed"]
+    noun = "duplicate" if removed == 1 else "duplicates"
+    print(f"Archived {counts['input_rows']} rows. Removed {removed} exact {noun}.")
+    print(f"Kept {counts['cleaned_rows']} rows after cleaning. City {counts['city_rows']}, "
           f"districts {counts['district_rows']}, neighbourhoods {counts['neighbourhood_rows']}.")
     print(f"Exported {counts['output_rows']} rows. Published totals "
           f"{counts['neighbourhood_totals']}, sectors {counts['neighbourhood_sector_rows']}.")

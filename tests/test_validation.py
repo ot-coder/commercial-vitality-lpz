@@ -13,6 +13,8 @@ class ValidationTests(unittest.TestCase):
         result = validate(year_records(2030), as_of=AS_OF)
 
         self.assertEqual(result.counts["input_rows"], 1332)
+        self.assertEqual(result.counts["exact_duplicates_removed"], 0)
+        self.assertEqual(result.counts["cleaned_rows"], 1332)
         self.assertEqual(result.counts["city_rows"], 18)
         self.assertEqual(result.counts["district_rows"], 180)
         self.assertEqual(result.counts["neighbourhood_rows"], 1134)
@@ -45,13 +47,44 @@ class ValidationTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             validate(records, as_of=date(2030, 12, 30))
 
-    def test_duplicate_at_any_geographical_level_would_lose_a_source_value(self):
+    def test_exact_copies_count_once_at_each_level_including_missing_values(self):
+        records = year_records(2025)
+        records[1]["wert"] = "-"
+        copies = [records[0].copy(), records[1].copy(), records[1134].copy(), records[-1].copy()]
+        copies.append(dict(reversed(records[1].items())))
+
+        result = validate(records + copies, as_of=AS_OF)
+
+        self.assertEqual(result.counts["input_rows"], 1337)
+        self.assertEqual(result.counts["exact_duplicates_removed"], 5)
+        self.assertEqual(result.counts["cleaned_rows"], 1332)
+        self.assertEqual(result.counts["city_rows"], 18)
+        self.assertEqual(result.counts["district_rows"], 180)
+        self.assertEqual(result.counts["neighbourhood_rows"], 1134)
+        self.assertEqual(result.counts["neighbourhood_totals"], 63)
+        self.assertEqual(result.counts["neighbourhood_sector_rows"], 1071)
+        self.assertEqual(result.counts["missing_values"], 1)
+        self.assertEqual(result.counts["missing_neighbourhood_values"], 1)
+        self.assertIsNone(result.observations[2025, "Area 0", "Baugewerbe"])
+
+    def test_conflicting_counts_stop_validation_at_any_geographical_level(self):
         records = year_records(2025)
         for index in (0, 1, 1134, -1):
             with self.subTest(index=index):
                 duplicate = dict(records[index], wert="100")
                 with self.assertRaisesRegex(ValidationError, "Duplicate"):
                     validate(records + [duplicate], as_of=AS_OF)
+
+    def test_matching_parsed_counts_do_not_hide_different_source_fields(self):
+        records = year_records(2025)
+        original = records[1]
+        original["extra"] = {"flag": True}
+        for change in ({"wert": "017"}, {"wert": 17}, {"stadtbezirk": ""},
+                       {"note": "new"}, {"extra": {"flag": 1}}):
+            with self.subTest(change=change):
+                conflict = dict(original, **change)
+                with self.assertRaisesRegex(ValidationError, "Duplicate.*rows 2 and 1334"):
+                    validate(records + [original.copy(), conflict], as_of=AS_OF)
 
     def test_missing_counts_stay_unavailable_and_zero_remains_zero(self):
         records = year_records(2025)

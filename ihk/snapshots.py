@@ -27,12 +27,16 @@ def parse_records(payload: bytes) -> list[dict]:
     return records
 
 
+def record_text(record: dict) -> str:
+    """Keep source value types distinct and ignore the order of fields."""
+    return json.dumps(record, ensure_ascii=False, sort_keys=True, allow_nan=False)
+
+
 def encode_records(records: list[dict]) -> bytes:
     # Match the pilot's byte format so its annual checksum remains comparable.
     lines = []
     for record in records:
-        line = json.dumps(record, ensure_ascii=False, sort_keys=True, allow_nan=False)
-        lines.append(line)
+        lines.append(record_text(record))
     lines.sort()
     return ("[\n" + ",\n".join(lines) + "\n]\n").encode()
 

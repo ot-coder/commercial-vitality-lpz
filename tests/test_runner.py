@@ -69,8 +69,22 @@ class RunnerTests(unittest.TestCase):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             main(["import-file"], root=self.root)
-        self.assertIn("1332", output.getvalue())
-        self.assertIn("1134", output.getvalue())
+        self.assertIn("Archived 1332 rows", output.getvalue())
+        self.assertIn("Removed 0 exact duplicates", output.getvalue())
+        self.assertIn("Exported 1134 rows", output.getvalue())
+
+    def test_summary_shows_the_number_removed_and_remaining_before_export(self):
+        records = year_records(2009)
+        records.append(records[0].copy())
+        self.source.write_text(json.dumps(records))
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            main(["import-file"], root=self.root)
+        self.assertIn("Archived 1333 rows", output.getvalue())
+        self.assertIn("Removed 1 exact duplicate.", output.getvalue())
+        self.assertIn("Kept 1332 rows", output.getvalue())
+        self.assertIn("Exported 1134 rows", output.getvalue())
 
     def test_actions_recalculation_reads_the_requested_snapshot(self):
         first = run_local(self.root, "import-file")
