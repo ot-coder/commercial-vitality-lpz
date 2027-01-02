@@ -1,0 +1,51 @@
+name: IHK annual history
+
+# Manual only. The Python check enforces 14 days between successful retrievals.
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Check Leipzig when due or recalculate an archived snapshot
+        type: choice
+        options:
+          - check
+          - recalculate
+        required: true
+      check_key:
+        description: Optional archived check key for recalculation (defaults to latest)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ihk-annual-history
+  cancel-in-progress: false
+
+jobs:
+  history:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test offline before connecting to storage
+        run: python3 -m unittest discover -v
+      - name: Install the storage client
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet boto3==1.40.50
+      - name: Prepare and verify the combined table
+        env:
+          OPERATION: ${{ inputs.operation }}
+          CHECK_KEY: ${{ inputs.check_key }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT_URL: ${{ vars.R2_ENDPOINT_URL }}
+          R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: .venv/bin/python -m ihk "$OPERATION" --r2 --check-key "$CHECK_KEY"

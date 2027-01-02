@@ -1,0 +1,4 @@
+/.ihk-local/
+__pycache__/
+*.py[cod]
+/ihk-2009.csv
